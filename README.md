@@ -33,6 +33,16 @@ uv run --locked python scripts/check_oracle.py jobs/oracle-all
 
 The checker reads the trial results and verifier reports and exits successfully only for **100/100 Model, 100/100 Set and 100/100 Alt-Build** with no duplicate tasks. These are pass criteria, not precomputed scores. The job uses two concurrent trials and zero retries. Use a fresh job name if repeating a run.
 
+## 3. Run an agent
+
+Set the API key for your model in the shell, for example `ANTHROPIC_API_KEY` or `OPENAI_API_KEY`. This command calls a paid model:
+
+```sh
+uv run --locked harbor run -p datasets/brickbench/model-001 -a claude-code -m anthropic/claude-opus-5-5 --ak reasoning_effort=high --ak max_turns=300
+```
+
+Use `-a codex -m openai/gpt-6.1-sol --ak reasoning_effort=high` for Codex, which has no turn limit in Harbor 0.28.0. Use `-p datasets/brickbench` to run all 300 tasks. Add `--print-config` to see the configuration without a model call.
+
 ## What is scored?
 
 Task prompts, runtime and unmodified `scripts/verify.py` come from `kulits/BrickAgent` at `b3df55e36c669b22ef089b13db1ee841907d09b3`. Oracle solutions are published valid builds from `kulits/BrickBench-Runs` at `feecb33e7f2aa9d35e6e894c7333d44602c12ca0`. The adapter downloads only the build sources and MPDs for solutions. Harbor hands `/work` to a separate verifier container, which runs the upstream split-specific check, including the fixed inventory for Alt-Build. `verify.py` imports `/work/build.py` and calls its `build()` function. It applies the physical and split-specific checks to **that rebuilt assembly**, not to geometry parsed from the submitted `model.mpd`. It also reads the submitted MPD and reports whether the rebuilt export matches, but a mismatch is not by itself a failing verdict in this upstream revision.
