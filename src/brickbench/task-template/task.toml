@@ -1,0 +1,31 @@
+schema_version = "1.4"
+# The agent's build (build.py, model.mpd) is kept as trial evidence.
+artifacts = ["/work"]
+
+[task]
+name = "brickbench/brickbench__{task_id}"
+description = "BrickBench {split} task {task_id}: design a LEGO set from the prompt with BrickAgent; deliver build.py and model.mpd."
+authors = [
+    { name = "Peter Kulits" },
+    { name = "Yiqing Xu" },
+    { name = "R. Kenny Jones" },
+]
+keywords = ["lego", "brickdesign", "brickbench", "cad", "{split}"]
+
+[metadata]
+difficulty = "hard"
+category = "design"
+tags = ["brickbench", "{split}", "brickagent"]
+
+[agent]
+timeout_sec = {agent_timeout_sec}
+
+[verifier]
+timeout_sec = {verifier_timeout_sec}
+environment_mode = "separate"
+
+[environment]
+build_timeout_sec = 1800.0
+cpus = 2
+memory_mb = 4096
+storage_mb = 10240
