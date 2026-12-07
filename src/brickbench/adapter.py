@@ -23,6 +23,15 @@ SPLITS = ("model", "set", "alt-build")
 DATASET_SPLIT = {"alt-build": "alt"}   # BrickBench split name → folder name in kulits/BrickBench-Runs
 # Preference order for published oracle builds; the first system with a `valid` verdict for the task is used.
 ORACLE_SYSTEMS = ["sol61", "opus55", "astra", "opus5", "glm", "deepseek", "gemini", "qwen", "luna", "muse"]
+# Certified pins: (dataset split, task id) -> public build that passed the unchanged full verifier under stock Harbor
+# after the first-preference build failed it. Provenance is written into each task.toml.
+PINNED_ORACLE: dict[tuple[str, str], dict] = {
+    # 2026-12-07: the first-preference (sol61) builds reproduced byte-for-byte but failed the unchanged verifier
+    # (alt-046: 12 connected components, one unstable; set-015: 2, one unstable). The opus55 builds passed it
+    # (alt-046 mpd 8eb2d12d..., set-015 mpd cb355bf4..., both byte-for-byte). Both replacements passed under stock Harbor 0.28.0.
+    ("alt", "alt-046"): {"system": "opus55", "certified": "2026-12-07", "reason": "sol61 build unstable under verifier"},
+    ("set", "set-015"): {"system": "opus55", "certified": "2026-12-07", "reason": "sol61 build unstable under verifier"},
+}
 ORG = "brickbench"   # no single owning organization: the benchmark name is the organization (naming rules)
 # Reproducibility pins for what BrickAgent's Dockerfile leaves open (>= bricknet, unpinned numpy/scipy). Versions as
 # resolved for the upstream image (python 3.14.7-slim-trixie, pybullet==3.2.7) on 2026-12-04.
@@ -80,7 +89,7 @@ def download_oracle(cache_dir: Path, system: str, split: str, task: str, files: 
     return got
 
 def write_task(task_dir: Path, *, split: str, task: dict, upstream: Path, oracle: list[Path], template: Path,
-               agent_timeout_sec: float, verifier_timeout_sec: float) -> None:
+               agent_timeout_sec: float, verifier_timeout_sec: float, oracle_source: dict | None = None) -> None:
     task_id = task["id"]
     (task_dir / "environment").mkdir(parents=True)
     (task_dir / "solution").mkdir(); (task_dir / "tests").mkdir()
@@ -123,6 +132,10 @@ def write_task(task_dir: Path, *, split: str, task: dict, upstream: Path, oracle
     for key, val in (("{task_id}", task_id), ("{split}", split), ("{agent_timeout_sec}", str(agent_timeout_sec)),
                      ("{verifier_timeout_sec}", str(verifier_timeout_sec))):
         toml = toml.replace(key, val)
+    if oracle_source:
+        # provenance of the public build used as the oracle (never an edited MPD)
+        toml = toml.rstrip("\n") + "\n\n[metadata.oracle_source]\n" + "".join(
+            f'{k} = {json.dumps(v)}\n' for k, v in oracle_source.items())
     (task_dir / "task.toml").write_text(toml)
 
 def generate(output_dir: Path, *, upstream: Path, cache_dir: Path, splits, task_ids, limit, overwrite, template: Path,
@@ -143,8 +156,13 @@ def generate(output_dir: Path, *, upstream: Path, cache_dir: Path, splits, task_
             cands = [c for c in (builds.get(t["id"]) or []) if c[1] == ds_split]
             if not cands:
                 raise SystemExit(f"no published valid build for {t['id']} ({split}); cannot write an oracle")
-            oracle = download_oracle(cache_dir, *cands[0])
+            pin = PINNED_ORACLE.get((ds_split, t["id"]))
+            chosen = next((c for c in cands if c[0] == pin["system"]), None) if pin else cands[0]
+            if chosen is None:
+                raise SystemExit(f"pinned oracle {pin['system']} for {t['id']} has no published valid build")
+            oracle = download_oracle(cache_dir, *chosen)
             write_task(task_dir, split=split, task=t, upstream=upstream, oracle=oracle, template=template,
-                       agent_timeout_sec=agent_timeout_sec, verifier_timeout_sec=verifier_timeout_sec)
+                       agent_timeout_sec=agent_timeout_sec, verifier_timeout_sec=verifier_timeout_sec,
+                       oracle_source={"system": chosen[0], "runs_rev": RUNS_REV, "files": chosen[3], "pinned": bool(pin)})
             made.append(task_dir)
     return made
