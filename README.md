@@ -2,24 +2,23 @@
 
 Run the 300 BrickBench tasks (100 Model, 100 Set, 100 Alt-Build) with stock **Harbor 0.28.0**. Run the commands below from the root of a fresh clone. You need Linux, `uv`, Docker Engine with Compose and buildx, and network access to fetch the public inputs and build the first image. No model key is needed for the oracle. A full Set build may contain 4,000 pieces.
 
-## 1. Install and generate
+## 1. Install
 
 ```sh
 uv sync --locked --python 3.12
 uv run --locked harbor --version
 docker compose version
 docker buildx version
-uv run --locked brickbench-generate --output-dir datasets/brickbench
 ```
 
-This fetches the pinned public task definitions and published oracle builds into `~/.cache/brickbench-adapter` and writes Harbor task directories into `datasets/brickbench`. The first generation and image build can take several minutes. The generated dataset, cache and job outputs do not belong in Git.
+The 300 generated tasks are in `tasks/`. The first image build can take several minutes. Job outputs do not belong in Git.
 
 ## 2. Run the oracle and read its result
 
 Start with one task to check Docker, the oracle and the **separate verifier** end to end:
 
 ```sh
-uv run --locked harbor run -p datasets/brickbench/model-001 -a oracle --job-name oracle-smoke
+uv run --locked harbor run -p tasks/model-001 -a oracle --job-name oracle-smoke
 uv run --locked python -m json.tool jobs/oracle-smoke/result.json
 cat jobs/oracle-smoke/*/verifier/reward.txt
 ```
@@ -38,10 +37,22 @@ The checker reads the trial results and verifier reports and exits successfully 
 Set the API key for your model in the shell, for example `ANTHROPIC_API_KEY` or `OPENAI_API_KEY`. This command calls a paid model:
 
 ```sh
-uv run --locked harbor run -p datasets/brickbench/model-001 -a claude-code -m anthropic/claude-opus-5-5 --ak reasoning_effort=high --ak max_turns=300
+uv run --locked harbor run -p tasks/model-001 -a claude-code -m anthropic/claude-opus-5-5 --ak reasoning_effort=high --ak max_turns=300
 ```
 
-Use `-a codex -m openai/gpt-6.1-sol --ak reasoning_effort=high` for Codex, which has no turn limit in Harbor 0.28.0. Use `-p datasets/brickbench` to run all 300 tasks. Add `--print-config` to see the configuration without a model call.
+Use `-a codex -m openai/gpt-6.1-sol --ak reasoning_effort=high` for Codex, which has no turn limit in Harbor 0.28.0. Use `-p tasks` to run all 300 tasks. Add `--print-config` to see the configuration without a model call.
+
+## Generate the tasks again
+
+The tasks are generator output. Do not edit them by hand. To compare a new copy with `tasks/`:
+
+```sh
+uv run --locked brickbench-generate --output-dir datasets/brickbench
+diff -r datasets/brickbench tasks
+sha256sum -c --quiet SHA256SUMS
+```
+
+The generator downloads the pinned public inputs into `~/.cache/brickbench-adapter`.
 
 ## What is scored?
 

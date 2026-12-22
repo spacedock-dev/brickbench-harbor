@@ -1,0 +1,37 @@
+schema_version = "1.4"
+# The agent's build (build.py, model.mpd) is kept as trial evidence.
+artifacts = ["/work"]
+
+[task]
+name = "brickbench/brickbench__set-081"
+description = "BrickBench set task set-081: design a LEGO set from the prompt with BrickAgent; deliver build.py and model.mpd."
+authors = [
+    { name = "Peter Kulits" },
+    { name = "Yiqing Xu" },
+    { name = "R. Kenny Jones" },
+]
+keywords = ["lego", "brickdesign", "brickbench", "cad", "set"]
+
+[metadata]
+difficulty = "hard"
+category = "design"
+tags = ["brickbench", "set", "brickagent"]
+
+[agent]
+timeout_sec = 7200.0
+
+[verifier]
+timeout_sec = 900.0
+environment_mode = "separate"
+
+[environment]
+build_timeout_sec = 1800.0
+cpus = 2
+memory_mb = 4096
+storage_mb = 10240
+
+[metadata.oracle_source]
+system = "sol61"
+runs_rev = "feecb33e7f2aa9d35e6e894c7333d44602c12ca0"
+files = ["sol61/set/set-081/build.py", "sol61/set/set-081/model.mpd", "sol61/set/set-081/trace.jsonl.gz", "sol61/set/set-081/thumb-512.avif", "sol61/set/set-081/hero-1024.avif", "sol61/set/set-081/view-0.avif", "sol61/set/set-081/view-1.avif", "sol61/set/set-081/view-2.avif", "sol61/set/set-081/view-3.avif", "sol61/set/set-081/view-4.avif", "sol61/set/set-081/view-5.avif", "sol61/set/set-081/view-6.avif", "sol61/set/set-081/view-7.avif"]
+pinned = false

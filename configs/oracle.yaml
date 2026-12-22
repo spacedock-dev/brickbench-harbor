@@ -10,4 +10,4 @@ environment:
 agents:
   - name: oracle
 datasets:
-  - path: datasets/brickbench
+  - path: tasks
